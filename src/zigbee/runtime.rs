@@ -162,7 +162,6 @@ async fn maintenance_task(stack: &'static ZigbeeStack) {
 }
 
 async fn run_with_pairing_retries(stack: &'static ZigbeeStack) -> StackStopped {
-    const MAX_ATTEMPTS: u8 = 5;
     const RETRY_DELAY: u64 = 5;
 
     // Remember if we initially started in paired state - 0xffff means no assigned network address
@@ -182,11 +181,6 @@ async fn run_with_pairing_retries(stack: &'static ZigbeeStack) -> StackStopped {
         // after losing connection) fails
         let reason = stack.run(AsyncDelay).await;
 
-        // Check if we are supposed to retry, or if we should return. There are some cases where we want to keep trying for a bit:
-        // - Pairing after user reset (the coordinator may not allow new devices _yet_, so we
-        //   should keep trying for a bit)
-        // - todo: recomissioning failed due to some transient error, or outage (we should probably
-        //         _always_ keep trying in that case?)
         let retryable = started_unpaired
             && zigbee::nwk::nib::get_ref().network_address() == 0xffff
             && matches!(
@@ -194,15 +188,11 @@ async fn run_with_pairing_retries(stack: &'static ZigbeeStack) -> StackStopped {
                 StackStopped::Commissioning(NlmeJoinStatus::NotPermitted)
             );
 
-        if !retryable || attempt >= MAX_ATTEMPTS {
+        if !retryable {
             return reason;
         }
 
-        log::warn!(
-            "Pairing attempt {}/{} failed; retrying in 5 seconds",
-            attempt,
-            MAX_ATTEMPTS,
-        );
+        log::warn!("Pairing attempt {} failed; retrying in 5 seconds",attempt);
 
         // Idle (suspend) for a bit so other things can run
         embassy_time::Timer::after_secs(RETRY_DELAY).await;
