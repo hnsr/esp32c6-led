@@ -18,7 +18,7 @@ use esp_hal::time::Instant;
 use esp_hal::timer::timg::TimerGroup;
 use esp_println::println;
 use esp32c6_led::driver::AddressableLedRmtDriver;
-use esp32c6_led::effect::{Effect, PulsatingColor, RandomColor, StaticColor};
+use esp32c6_led::effect::{Effect, Flickering, Matrix, PulsatingColor, RandomColor, StaticColor};
 use esp32c6_led::hw::{DiodeLayout, HardwareConfig, HardwareKind, LedChip, TemperatureRange};
 use esp32c6_led::layout::Linear;
 use esp32c6_led::render::{RenderContext, render};
@@ -52,7 +52,7 @@ async fn main(spawner: Spawner) -> ! {
 
     // Setup effect switch / zigbee reset button using internal pull-up on GPIO3
     let button = gpio::Input::new(
-        peripherals.GPIO3,
+        peripherals.GPIO14,
         gpio::InputConfig::default().with_pull(gpio::Pull::Up),
     );
     spawner.spawn(button_task(button).unwrap());
@@ -74,9 +74,13 @@ async fn main(spawner: Spawner) -> ! {
     let mut effect_pulsating = PulsatingColor {};
     let mut effect_random = RandomColor {};
     let mut effect_static = StaticColor {};
+    let mut effect_matrix = Matrix::new();
+    let mut effect_flickering = Flickering::new();
 
-    let effects: [&mut dyn Effect; 3] = [
+    let effects: [&mut dyn Effect; 5] = [
         &mut effect_pulsating,
+        &mut effect_matrix,
+        &mut effect_flickering,
         &mut effect_random,
         &mut effect_static,
     ];
@@ -94,7 +98,7 @@ async fn main(spawner: Spawner) -> ! {
                 max_mireds: 455, // ~2200K
             }),
         },
-        led_count: 10,
+        led_count: 40,
     };
 
     // fixme: pick driver based on config
