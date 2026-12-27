@@ -1,3 +1,5 @@
+use crate::zigbee::lamp::SharedLampState;
+use crate::zigbee::lamp::{LampMode, WhiteCapability};
 use core::sync::atomic::{AtomicU8, Ordering};
 use zigbee::zcl::frame::Status;
 use zigbee::zcl::server::{ClusterCommand, ClusterServer, CommandOutcome};
@@ -6,8 +8,6 @@ use zigbee::zcl::types::{
     TypeId, Uint16, ZclBitmap8, ZclBitmap16, ZclEnum8,
 };
 use zigbee::zdo::{ClusterReply, ClusterRequest, ClusterRequestHandler};
-use crate::zigbee::lamp::{LampMode, WhiteCapability};
-use crate::zigbee::lamp::SharedLampState;
 
 #[derive(Clone, Copy, Debug)]
 #[repr(u8)]
@@ -102,18 +102,16 @@ const COLOR_ATTRIBUTES: &[AttrInfo] = &[
 const COMMAND_MOVE_TO_COLOR: u8 = 0x07;
 const COMMAND_MOVE_TO_COLOR_TEMPERATURE: u8 = 0x0a;
 
-
 pub(in crate::zigbee) struct ColorControlServer {
     lamp: &'static SharedLampState,
     options: AtomicU8, // fixme: move to lamp state as well?
-
 }
 
 impl ColorControlServer {
     pub(super) const fn new(lamp: &'static SharedLampState) -> Self {
         Self {
             lamp,
-            options: AtomicU8::new(0)
+            options: AtomicU8::new(0),
         }
     }
 
@@ -144,16 +142,19 @@ impl ClusterServer for ColorControlServer {
         let supports_temperature = match lamp.capabilities.supports_white {
             WhiteCapability::None => false,
             WhiteCapability::Fixed { .. } => false,
-            WhiteCapability::Range { .. } => true
+            WhiteCapability::Range { .. } => true,
         };
         let (temperature_min_mireds, temperature_max_mireds) =
             match lamp.capabilities.supports_white {
-                WhiteCapability::None => (0,0 ),
-                WhiteCapability::Fixed { temperature_mireds } =>
-                    (temperature_mireds, temperature_mireds),
-                WhiteCapability::Range { temperature_min_mireds, temperature_max_mireds } =>
-                    ( temperature_min_mireds, temperature_max_mireds),
-        };
+                WhiteCapability::None => (0, 0),
+                WhiteCapability::Fixed { temperature_mireds } => {
+                    (temperature_mireds, temperature_mireds)
+                }
+                WhiteCapability::Range {
+                    temperature_min_mireds,
+                    temperature_max_mireds,
+                } => (temperature_min_mireds, temperature_max_mireds),
+            };
 
         let result = match id.0 {
             // Targets apply immediately, so no transition remains and we always return 0
@@ -170,16 +171,14 @@ impl ClusterServer for ColorControlServer {
                 offset,
             ),
             0x4001 => COLOR_ENHANCED_MODE.encode(self.color_mode(), out, offset),
-            0x400a => {
-                COLOR_CAPABILITIES.encode(
-                    ColorCapabilities(
-                        (u16::from(lamp.capabilities.supports_xy) << 3)
-                            | (u16::from(supports_temperature) << 4),
-                    ),
-                    out,
-                    offset,
-                )
-            },
+            0x400a => COLOR_CAPABILITIES.encode(
+                ColorCapabilities(
+                    (u16::from(lamp.capabilities.supports_xy) << 3)
+                        | (u16::from(supports_temperature) << 4),
+                ),
+                out,
+                offset,
+            ),
             0x400b => COLOR_TEMP_MIN.encode(Uint16(temperature_min_mireds), out, offset),
             0x400c => COLOR_TEMP_MAX.encode(Uint16(temperature_max_mireds), out, offset),
             _ => return Status::UnsupportedAttribute,
@@ -235,7 +234,7 @@ impl ClusterServer for ColorControlServer {
             }
             COMMAND_MOVE_TO_COLOR_TEMPERATURE if !supports_temperature => {
                 return CommandOutcome::Status(Status::Success);
-            },
+            }
             _ => {}
         }
 
@@ -290,7 +289,9 @@ impl ClusterServer for ColorControlServer {
                 log::debug!(
                     "Colour mode: xy, x={:#06x}, y={:#06x}, \
                  transition={:#06x} (target applied immediately)",
-                    x, y, transition,
+                    x,
+                    y,
+                    transition,
                 );
             }
             COMMAND_MOVE_TO_COLOR_TEMPERATURE => {
@@ -298,21 +299,21 @@ impl ClusterServer for ColorControlServer {
                 let transition = u16::from_le_bytes([body[2], body[3]]);
                 let (temperature_min_mireds, temperature_max_mireds) =
                     match lamp.capabilities.supports_white {
-                        WhiteCapability::None => (0,0 ),
-                        WhiteCapability::Fixed { temperature_mireds } =>
-                            (temperature_mireds, temperature_mireds),
-                        WhiteCapability::Range { temperature_min_mireds, temperature_max_mireds } =>
-                            ( temperature_min_mireds, temperature_max_mireds),
+                        WhiteCapability::None => (0, 0),
+                        WhiteCapability::Fixed { temperature_mireds } => {
+                            (temperature_mireds, temperature_mireds)
+                        }
+                        WhiteCapability::Range {
+                            temperature_min_mireds,
+                            temperature_max_mireds,
+                        } => (temperature_min_mireds, temperature_max_mireds),
                     };
 
                 if requested > 0xfeff {
                     return CommandOutcome::Status(Status::InvalidValue);
                 }
 
-                let mireds = requested.clamp(
-                    temperature_min_mireds,
-                    temperature_max_mireds
-                );
+                let mireds = requested.clamp(temperature_min_mireds, temperature_max_mireds);
 
                 self.lamp.update(|mut state| {
                     state.temperature = mireds;

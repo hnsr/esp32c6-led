@@ -2,11 +2,11 @@ use crate::zigbee::clusters::color::ColorControlServer;
 use crate::zigbee::clusters::level::LevelControlServer;
 use crate::zigbee::clusters::on_off::OnOffServer;
 use crate::zigbee::config::INPUT_CLUSTERS;
+use crate::zigbee::lamp::SharedLampState;
 use zigbee::zcl::clusters::general::basic::BasicServer;
 use zigbee::zcl::clusters::general::identify::IdentifyServer;
 use zigbee::zcl::server::UnsupportedClusterResponder;
 use zigbee::zdo::{ClusterReply, ClusterRequest, ClusterRequestHandler};
-use crate::zigbee::lamp::SharedLampState;
 
 pub mod color;
 pub mod level;
@@ -17,17 +17,11 @@ pub(super) type Handler = (
     RequestLogger,
     BasicServer<'static>,
     &'static IdentifyServer,
-    (
-        OnOffServer,
-        LevelControlServer,
-        ColorControlServer,
-    ),
+    (OnOffServer, LevelControlServer, ColorControlServer),
     UnsupportedClusterResponder<'static>,
 );
 
-pub(super) fn build_handler(
-    lamp: &'static SharedLampState
-) -> Handler {
+pub(super) fn build_handler(lamp: &'static SharedLampState) -> Handler {
     let on_off_server = OnOffServer::new(lamp);
     let level_server = LevelControlServer::new(lamp);
     let color_server = ColorControlServer::new(lamp);
@@ -70,4 +64,3 @@ pub static BASIC: BasicServer<'static> = BasicServer {
     power_source: 0x01,
 };
 pub static IDENTIFY: IdentifyServer = IdentifyServer::new();
-

@@ -1,4 +1,3 @@
-
 #[derive(Clone, Copy, Debug)]
 pub struct HardwareConfig {
     pub kind: HardwareKind,
@@ -8,9 +7,7 @@ pub struct HardwareConfig {
 
 #[derive(Clone, Copy, Debug)]
 pub enum HardwareKind {
-    AddressableStrip {
-        chip: LedChip,
-    }
+    AddressableStrip { chip: LedChip },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -27,7 +24,7 @@ pub enum DiodeLayout {
         physical_temperature_mireds: u16,
     },
     WhiteCct {
-        physical_temperature_mireds: TemperatureRange
+        physical_temperature_mireds: TemperatureRange,
     },
     Rgb {
         emulated_temperature_mireds: Option<TemperatureRange>,
@@ -37,7 +34,7 @@ pub enum DiodeLayout {
         emulated_temperature_mireds: Option<TemperatureRange>,
     },
     RgbCct {
-        physical_temperature_mireds: TemperatureRange
+        physical_temperature_mireds: TemperatureRange,
     },
 }
 

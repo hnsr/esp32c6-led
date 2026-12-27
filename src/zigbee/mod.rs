@@ -1,6 +1,6 @@
 mod clusters;
 mod config;
-mod runtime;
 pub mod lamp;
+mod runtime;
 
 pub use runtime::{request_network_reset, start_zigbee};

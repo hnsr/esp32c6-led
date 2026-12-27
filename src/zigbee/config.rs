@@ -35,7 +35,6 @@ static ENDPOINTS: [EndpointDescriptor<'static>; 1] = [EndpointDescriptor {
     output_clusters: &OUTPUT_CLUSTERS,
 }];
 
-
 const NETWORK_CHANNEL_MIN: u8 = 11;
 const NETWORK_CHANNEL_MAX: u8 = 26;
 

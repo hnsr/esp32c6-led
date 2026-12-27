@@ -14,7 +14,6 @@ pub struct Rgb {
 }
 
 pub fn convert_xy_to_rgb(x: f32, y: f32) -> Option<Rgb> {
-
     // Avoid division by zero and a negative XYZ Z component, passing this check doesn't guarantee
     // the color fits our RGB gamut
     if y == 0.0 || x + y > 1.0 {
@@ -47,7 +46,7 @@ pub fn convert_xy_to_rgb(x: f32, y: f32) -> Option<Rgb> {
     Some(Rgb {
         red: red / peak,
         green: green / peak,
-        blue: blue / peak
+        blue: blue / peak,
     })
 }
 
@@ -80,15 +79,9 @@ pub fn convert_mireds_to_rgb(mireds: f32) -> Option<Rgb> {
 
     // Estimate the white point's x chromaticity coordinate
     let x = if kelvin <= 4000.0 {
-        -0.2661239 * q3
-            - 0.2343589 * q2
-            + 0.8776956 * q
-            + 0.179910
+        -0.2661239 * q3 - 0.2343589 * q2 + 0.8776956 * q + 0.179910
     } else {
-        -3.0258469 * q3
-            + 2.1070379 * q2
-            + 0.2226347 * q
-            + 0.240390
+        -3.0258469 * q3 + 2.1070379 * q2 + 0.2226347 * q + 0.240390
     };
 
     let x2 = x * x;
@@ -96,14 +89,11 @@ pub fn convert_mireds_to_rgb(mireds: f32) -> Option<Rgb> {
 
     // Estimate y from x, using the appropriate temperature interval
     let y = if kelvin <= 2222.0 {
-        -1.1063814 * x3 - 1.34811020 * x2
-            + 2.18555832 * x - 0.20219683
+        -1.1063814 * x3 - 1.34811020 * x2 + 2.18555832 * x - 0.20219683
     } else if kelvin <= 4000.0 {
-        -0.9549476 * x3 - 1.37418593 * x2
-            + 2.09137015 * x - 0.16748867
+        -0.9549476 * x3 - 1.37418593 * x2 + 2.09137015 * x - 0.16748867
     } else {
-        3.0817580 * x3 - 5.8733867 * x2
-            + 3.75112997 * x - 0.37001483
+        3.0817580 * x3 - 5.8733867 * x2 + 3.75112997 * x - 0.37001483
     };
 
     convert_xy_to_rgb(x, y)

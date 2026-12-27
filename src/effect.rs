@@ -17,7 +17,7 @@ pub trait Effect {
         ctx: &RenderContext,
         base_color: Rgb,
         index: usize,
-        coord: Coord
+        coord: Coord,
     ) -> Rgb;
 
     fn get_temperature(
@@ -28,12 +28,7 @@ pub trait Effect {
         coord: Coord,
     ) -> TemperatureSample;
 
-    fn get_intensity(
-        &mut self,
-        ctx: &RenderContext,
-        index: usize,
-        coord: Coord,
-    ) -> f32;
+    fn get_intensity(&mut self, ctx: &RenderContext, index: usize, coord: Coord) -> f32;
 }
 
 // todo: move to separate per-effect modules
@@ -46,7 +41,7 @@ impl Effect for StaticColor {
         _ctx: &RenderContext,
         base_color: Rgb,
         _index: usize,
-        _coord: Coord
+        _coord: Coord,
     ) -> Rgb {
         base_color
     }
@@ -56,7 +51,7 @@ impl Effect for StaticColor {
         _ctx: &RenderContext,
         base_temperature: f32,
         _index: usize,
-        _coord: Coord
+        _coord: Coord,
     ) -> TemperatureSample {
         TemperatureSample {
             temperature: base_temperature,
@@ -77,7 +72,7 @@ impl Effect for RandomColor {
         ctx: &RenderContext,
         _base_color: Rgb,
         _index: usize,
-        _coord: Coord
+        _coord: Coord,
     ) -> Rgb {
         Rgb {
             red: random_unit(ctx.rng),
@@ -91,7 +86,7 @@ impl Effect for RandomColor {
         ctx: &RenderContext,
         _base_temperature: f32,
         _index: usize,
-        _coord: Coord
+        _coord: Coord,
     ) -> TemperatureSample {
         TemperatureSample {
             temperature: random_unit(ctx.rng),
@@ -112,14 +107,14 @@ impl Effect for PulsatingColor {
         ctx: &RenderContext,
         base_color: Rgb,
         _index: usize,
-        coord: Coord
+        coord: Coord,
     ) -> Rgb {
         let phase = ctx.time_s * core::f32::consts::TAU + coord.x;
         let wave = (libm::sinf(phase) + 1.0) * 0.5;
         Rgb {
             red: base_color.red * wave,
             green: base_color.green * wave,
-            blue: base_color.blue * wave
+            blue: base_color.blue * wave,
         }
     }
 
@@ -128,7 +123,7 @@ impl Effect for PulsatingColor {
         ctx: &RenderContext,
         _base_temperature: f32,
         _index: usize,
-        coord: Coord
+        coord: Coord,
     ) -> TemperatureSample {
         let phase = ctx.time_s * core::f32::consts::TAU + coord.x;
         let wave = (libm::sinf(phase) + 1.0) * 0.5;
@@ -138,12 +133,7 @@ impl Effect for PulsatingColor {
         }
     }
 
-    fn get_intensity(
-        &mut self,
-        ctx: &RenderContext,
-        _index: usize,
-        coord: Coord
-    ) -> f32 {
+    fn get_intensity(&mut self, ctx: &RenderContext, _index: usize, coord: Coord) -> f32 {
         let phase = ctx.time_s * core::f32::consts::TAU + coord.x;
         let wave = (libm::sinf(phase) + 1.0) * 0.5;
         wave
@@ -194,8 +184,7 @@ impl Matrix {
             for stream in &mut self.streams {
                 *stream = Self::random_stream(ctx);
                 // Start with rain already spread along the column.
-                stream.head = random_unit(ctx.rng)
-                    * (ctx.led_count as f32 + stream.trail_length);
+                stream.head = random_unit(ctx.rng) * (ctx.led_count as f32 + stream.trail_length);
             }
             self.last_time_s = Some(ctx.time_s);
             return;
@@ -398,7 +387,11 @@ impl Effect for Flickering {
         // At the coldest setting, 15% of sparkles are warm; at the warmest,
         // 85% are warm. The middle gives an even mix, keeping both kinds visible.
         let warm_probability = 0.15 + 0.7 * base;
-        let target = if sample.tint < warm_probability { 1.0 } else { 0.0 };
+        let target = if sample.tint < warm_probability {
+            1.0
+        } else {
+            0.0
+        };
         TemperatureSample {
             // Move toward the sparkle's temperature as it brightens, returning
             // to the selected temperature as it fades into the background.

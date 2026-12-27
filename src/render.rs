@@ -1,10 +1,10 @@
+use crate::color;
 use crate::color::Rgb;
 use crate::driver::Driver;
 use crate::effect::Effect;
 use crate::layout::Layout;
-use esp_hal::rng::Rng;
-use crate::color;
 use crate::zigbee::lamp::{LampMode, SharedLampState};
+use esp_hal::rng::Rng;
 
 pub struct RenderContext<'a> {
     pub led_count: usize,
@@ -27,14 +27,13 @@ pub fn render(
     layout: &mut dyn Layout,
     effect: &mut dyn Effect,
     driver: &mut dyn Driver,
-    lamp: Option<&SharedLampState>
+    lamp: Option<&SharedLampState>,
 ) {
     driver.begin_frame();
 
     // fixme: rework this a little bit, if we don't have a LampState, we need to fallback to some
     //        'default' color/temperature/level. Is HardwareConfig the right place for that?
     if let Some(lamp) = lamp {
-
         let lamp = lamp.get();
 
         // fixme: we could just skip rendering if lamp is off, but we need (depending on driver?)
@@ -71,11 +70,7 @@ pub fn render(
                     let coord = layout.get_coord(index);
                     let sample = effect.get_temperature(ctx, temperature, index, coord);
 
-                    driver.write_temperature(
-                        index,
-                        sample.temperature,
-                        sample.intensity * level
-                    );
+                    driver.write_temperature(index, sample.temperature, sample.intensity * level);
                 }
             }
             LampMode::WhiteFixed => {

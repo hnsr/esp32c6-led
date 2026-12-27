@@ -1,5 +1,6 @@
 use crate::zigbee::clusters::{Handler, IDENTIFY, build_handler};
 use crate::zigbee::config::build_stack_config;
+use crate::zigbee::lamp::{LampCapabilities, LampState, SharedLampState};
 use core::ops::Range;
 use embassy_embedded_hal::adapter::BlockingAsync;
 use embassy_executor::Spawner;
@@ -15,7 +16,6 @@ use static_cell::StaticCell;
 use zigbee::StackStopped;
 use zigbee::nwk::nlme::management::NlmeJoinStatus;
 use zigbee_mac::esp::EspMlme;
-use crate::zigbee::lamp::{LampCapabilities, LampState, SharedLampState};
 
 // Matches the `zigbee` partition in partitions.csv:
 // offset 0x3f0000, size 0x4000 (16 KiB)
@@ -64,7 +64,7 @@ pub async fn start_zigbee(
     spawner: Spawner,
     ieee802154: IEEE802154<'static>,
     flash: FLASH<'static>,
-    lamp_capabilities: LampCapabilities
+    lamp_capabilities: LampCapabilities,
 ) -> &'static SharedLampState {
     let lamp_state: &SharedLampState =
         LAMP.init(SharedLampState::new(LampState::new(lamp_capabilities)));
@@ -85,10 +85,12 @@ pub async fn start_zigbee(
 
     let stack_config = build_stack_config();
 
-    log::info!("Zigbee configuration: extended_PAN={:#018x}, channel={}, capabilities={:#04x}",
+    log::info!(
+        "Zigbee configuration: extended_PAN={:#018x}, channel={}, capabilities={:#04x}",
         stack_config.network().extended_pan_id.0,
         stack_config.network().channels.start,
-        stack_config.device().capability_information.0,);
+        stack_config.device().capability_information.0,
+    );
     log::info!(
         "Zigbee descriptors configured: {} application endpoint(s)",
         stack_config.descriptors().endpoints.len(),
@@ -112,10 +114,7 @@ async fn stack_task(stack: &'static ZigbeeStack) {
     // we just sit there and wait for a possible reset press (by again awaiting FORGET_NETWORK), if
     // the signal comes in first, we forget the network and reset the ESP.
 
-    let outcome = select(
-        FORGET_NETWORK.wait(),
-        run_with_pairing_retries(stack),
-    ).await;
+    let outcome = select(FORGET_NETWORK.wait(), run_with_pairing_retries(stack)).await;
 
     if let Either::Second(reason) = outcome {
         log::error!("Zigbee stack stopped: {reason:?}");
@@ -165,8 +164,7 @@ async fn run_with_pairing_retries(stack: &'static ZigbeeStack) -> StackStopped {
     const RETRY_DELAY: u64 = 5;
 
     // Remember if we initially started in paired state - 0xffff means no assigned network address
-    let started_unpaired =
-        zigbee::nwk::nib::get_ref().network_address() == 0xffff;
+    let started_unpaired = zigbee::nwk::nib::get_ref().network_address() == 0xffff;
 
     if started_unpaired {
         log::info!("Running stack (currently not paired)")
@@ -192,7 +190,7 @@ async fn run_with_pairing_retries(stack: &'static ZigbeeStack) -> StackStopped {
             return reason;
         }
 
-        log::warn!("Pairing attempt {} failed; retrying in 5 seconds",attempt);
+        log::warn!("Pairing attempt {} failed; retrying in 5 seconds", attempt);
 
         // Idle (suspend) for a bit so other things can run
         embassy_time::Timer::after_secs(RETRY_DELAY).await;

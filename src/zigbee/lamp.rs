@@ -1,5 +1,5 @@
-use core::cell::Cell;
 use crate::hw::{DiodeLayout, HardwareConfig, TemperatureRange};
+use core::cell::Cell;
 
 // Approximate X/Y values for (s)RGB white, which we want to use as the default
 const XY_SRGB_WHITE_X: u16 = 0x500D;
@@ -12,7 +12,7 @@ const TEMPERATURE_MIREDS_2700K: u16 = 370; // Warm
 pub enum LampMode {
     ColorXy,
     WhiteTemperature,
-    WhiteFixed
+    WhiteFixed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -40,12 +40,10 @@ impl LampState {
         let temperature = match capabilities.supports_white {
             WhiteCapability::None => 0,
             WhiteCapability::Fixed { temperature_mireds } => temperature_mireds,
-            WhiteCapability::Range { temperature_min_mireds, temperature_max_mireds } => {
-                TEMPERATURE_MIREDS_2700K.clamp(
-                    temperature_min_mireds,
-                    temperature_max_mireds,
-                )
-            }
+            WhiteCapability::Range {
+                temperature_min_mireds,
+                temperature_max_mireds,
+            } => TEMPERATURE_MIREDS_2700K.clamp(temperature_min_mireds, temperature_max_mireds),
         };
 
         let mode = if capabilities.supports_xy {
@@ -57,7 +55,7 @@ impl LampState {
                 //        in config?
                 WhiteCapability::None => LampMode::ColorXy,
                 WhiteCapability::Fixed { .. } => LampMode::WhiteFixed,
-                WhiteCapability::Range { .. } => LampMode::WhiteTemperature
+                WhiteCapability::Range { .. } => LampMode::WhiteTemperature,
             }
         };
 
@@ -92,13 +90,11 @@ impl LampState {
     /// Returns current lamp temperature, normalized (0 for coldest, 1 for warmest)
     pub fn get_temperature_normalized(&self) -> f32 {
         match self.capabilities.supports_white {
-            WhiteCapability::None =>
-                unreachable!("temperature not supported"),
-            WhiteCapability::Fixed { .. } =>
-                unreachable!("temperature not supported"),
+            WhiteCapability::None => unreachable!("temperature not supported"),
+            WhiteCapability::Fixed { .. } => unreachable!("temperature not supported"),
             WhiteCapability::Range {
                 temperature_min_mireds,
-                temperature_max_mireds
+                temperature_max_mireds,
             } => {
                 let mireds = f32::from(self.temperature);
                 let min = f32::from(temperature_min_mireds);
@@ -185,30 +181,31 @@ impl LampCapabilities {
             } => Some(physical_temperature),
         };
 
-        let white_capability =
-            match temperature_range {
-                Some(range) => {
-                    assert!(range.min_mireds > 0);
-                    assert!(range.min_mireds <= range.max_mireds);
+        let white_capability = match temperature_range {
+            Some(range) => {
+                assert!(range.min_mireds > 0);
+                assert!(range.min_mireds <= range.max_mireds);
 
-                    let min = range.min_mireds;
-                    let max = range.max_mireds;
-                    if min < max {
-                        WhiteCapability::Range {
-                            temperature_min_mireds: min,
-                            temperature_max_mireds: max
-                        }
-                    } else {
-                        WhiteCapability::Fixed { temperature_mireds: min }
+                let min = range.min_mireds;
+                let max = range.max_mireds;
+                if min < max {
+                    WhiteCapability::Range {
+                        temperature_min_mireds: min,
+                        temperature_max_mireds: max,
+                    }
+                } else {
+                    WhiteCapability::Fixed {
+                        temperature_mireds: min,
                     }
                 }
-                // Temperature control is unavailable
-                None => WhiteCapability::None,
-            };
+            }
+            // Temperature control is unavailable
+            None => WhiteCapability::None,
+        };
 
         Self {
             supports_xy,
-            supports_white: white_capability
+            supports_white: white_capability,
         }
     }
 }

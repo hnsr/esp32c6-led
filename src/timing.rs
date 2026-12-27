@@ -61,8 +61,7 @@ impl<const N: usize> LoopTimings<N> {
             return;
         }
 
-        let start = self.previous_start_us
-            .expect("call begin before end_work");
+        let start = self.previous_start_us.expect("call begin before end_work");
 
         self.previous_work_us = now_us() - start;
     }
@@ -78,7 +77,8 @@ impl<const N: usize> LoopTimings<N> {
         self.reported = true;
 
         // Report the greatest work duration with its associated interval.
-        let slowest = self.samples
+        let slowest = self
+            .samples
             .iter()
             .max_by_key(|sample| sample.work_us)
             .unwrap();
@@ -90,7 +90,8 @@ impl<const N: usize> LoopTimings<N> {
 
         // Sorting happens only after capture. It needs no heap, but
         // deliberately replaces chronological order with interval order.
-        self.samples.sort_unstable_by_key(|sample| sample.interval_us);
+        self.samples
+            .sort_unstable_by_key(|sample| sample.interval_us);
 
         println!("[{}] longest intervals: interval_us, work_us", self.label);
         for sample in self.samples.iter().rev().take(8) {

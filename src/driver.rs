@@ -1,12 +1,12 @@
-use alloc::{boxed::Box, vec};
 use crate::color::Rgb;
+use crate::hw::{DiodeLayout, HardwareConfig};
 use crate::math::unit_f32_to_u8;
+use alloc::{boxed::Box, vec};
 use esp_hal::Blocking;
 use esp_hal::gpio::Level;
-use esp_hal::peripherals::{Peripherals, GPIO8, RMT};
+use esp_hal::peripherals::{GPIO8, Peripherals, RMT};
 use esp_hal::rmt::{Channel, PulseCode, Rmt, Tx, TxChannelConfig, TxChannelCreator};
 use esp_hal::time::Rate;
-use crate::hw::{DiodeLayout, HardwareConfig};
 
 pub trait Driver {
     fn setup(&mut self, _peripherals: Peripherals) {}
@@ -19,12 +19,7 @@ pub trait Driver {
 
     /// When writing a temperature, we use a normalized (0.0 to 1.0) value and intensity is passed
     /// separately
-    fn write_temperature(
-        &mut self,
-        index: usize,
-        temperature: f32,
-        intensity: f32,
-    );
+    fn write_temperature(&mut self, index: usize, temperature: f32, intensity: f32);
 
     /// Fixed white appearance, only intensity is provided for dimming.
     fn write_intensity(&mut self, index: usize, intensity: f32);
@@ -55,7 +50,7 @@ pub struct AddressableLedRmtDriver<'a> {
 
     channels_per_pixel: usize,
 
-    hardware_config: &'a HardwareConfig
+    hardware_config: &'a HardwareConfig,
 }
 
 const SK6812_ZERO: PulseCode = PulseCode::new(Level::High, 24, Level::Low, 76);
@@ -104,7 +99,7 @@ impl<'a> AddressableLedRmtDriver<'a> {
             channel: Some(channel),
             used_pulses: 0,
             channels_per_pixel,
-            hardware_config
+            hardware_config,
         }
     }
 
@@ -135,23 +130,21 @@ impl Driver for AddressableLedRmtDriver<'_> {
 
         match self.hardware_config.diodes {
             DiodeLayout::Rgb { .. } => {
-                self.write_channels(index, &[ green, red, blue ]);
+                self.write_channels(index, &[green, red, blue]);
             }
             DiodeLayout::Rgbw { .. } => {
-                self.write_channels(index, &[ green, red, blue, 0 ]);
+                self.write_channels(index, &[green, red, blue, 0]);
             }
             DiodeLayout::RgbCct { .. } => {
-                self.write_channels(index, &[ green, red, blue, 0, 0 ]);
+                self.write_channels(index, &[green, red, blue, 0, 0]);
             }
-            DiodeLayout::White { .. } |
-            DiodeLayout::WhiteCct { .. } => {
+            DiodeLayout::White { .. } | DiodeLayout::WhiteCct { .. } => {
                 unreachable!("write_color requires RGB diodes");
             }
         }
     }
 
     fn write_temperature(&mut self, index: usize, temperature: f32, intensity: f32) {
-
         let t = temperature.clamp(0.0, 1.0);
         let intensity = intensity.clamp(0.0, 1.0);
 
@@ -229,13 +222,11 @@ impl Driver for AddressableLedRmtDriver<'_> {
 
 // Encode given channels (u8) into pulsecode buffer
 fn encode_channels(channels: &[u8], output: &mut [PulseCode]) {
-
     // Ensure output is big enough to write the given number of channels
     assert_eq!(output.len(), channels.len() * 8);
 
     // Using zip to iterate over each pair of channel byte and output buffer pulse slots
     for (&byte, pulses) in channels.iter().zip(output.chunks_exact_mut(8)) {
-
         // Iterate over each pulse slot and enumerate into `bit`, so we can use it to extract
         // channel bits
         for (bit, pulse) in pulses.iter_mut().enumerate() {

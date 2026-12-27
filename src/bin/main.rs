@@ -11,21 +11,21 @@ use embassy_executor::Spawner;
 use embassy_time::{Duration, Ticker};
 use esp_hal::clock::CpuClock;
 use esp_hal::delay::Delay;
+use esp_hal::gpio;
 use esp_hal::interrupt::software::SoftwareInterruptControl;
 use esp_hal::rng::Rng;
-use esp_hal::gpio;
 use esp_hal::time::Instant;
 use esp_hal::timer::timg::TimerGroup;
 use esp_println::println;
+use esp32c6_led::button::{BUTTON_EVENTS, ButtonEvent, button_task};
 use esp32c6_led::driver::AddressableLedRmtDriver;
 use esp32c6_led::effect::{Effect, Flickering, Matrix, PulsatingColor, RandomColor, StaticColor};
 use esp32c6_led::hw::{DiodeLayout, HardwareConfig, HardwareKind, LedChip, TemperatureRange};
 use esp32c6_led::layout::Linear;
 use esp32c6_led::render::{RenderContext, render};
 use esp32c6_led::zigbee::lamp::LampCapabilities;
-use esp32c6_led::zigbee::start_zigbee;
 use esp32c6_led::zigbee::request_network_reset;
-use esp32c6_led::button::{BUTTON_EVENTS, ButtonEvent, button_task};
+use esp32c6_led::zigbee::start_zigbee;
 
 #[panic_handler]
 fn panic(info: &core::panic::PanicInfo) -> ! {
@@ -113,8 +113,9 @@ async fn main(spawner: Spawner) -> ! {
         spawner,
         peripherals.IEEE802154,
         peripherals.FLASH,
-        lamp_capabilities
-    ).await;
+        lamp_capabilities,
+    )
+    .await;
 
     println!("Starting rendering loop");
 
@@ -143,7 +144,13 @@ async fn main(spawner: Spawner) -> ! {
         // fixme: using f32 might not be stable for long uptimes
         ctx.time_s = Instant::now().duration_since_epoch().as_micros() as f32 / 1_000_000.0;
 
-        render(&mut ctx, &mut layout, effects[active_effect], &mut driver, Some(lamp_state));
+        render(
+            &mut ctx,
+            &mut layout,
+            effects[active_effect],
+            &mut driver,
+            Some(lamp_state),
+        );
 
         // timing.end_work();
         // if timing.report_if_ready() {

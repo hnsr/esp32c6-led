@@ -1,4 +1,4 @@
-use embassy_futures::select::{select, Either};
+use embassy_futures::select::{Either, select};
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::channel::Channel;
 use embassy_time::Timer;
@@ -10,8 +10,7 @@ pub enum ButtonEvent {
     LongPress,
 }
 
-pub static BUTTON_EVENTS: Channel<CriticalSectionRawMutex, ButtonEvent, 4> =
-    Channel::new();
+pub static BUTTON_EVENTS: Channel<CriticalSectionRawMutex, ButtonEvent, 4> = Channel::new();
 
 #[embassy_executor::task]
 pub async fn button_task(mut button: gpio::Input<'static>) {
@@ -22,8 +21,9 @@ pub async fn button_task(mut button: gpio::Input<'static>) {
         // Wait for either a de-press or a timer
         let outcome = select(
             button_wait_debounced(&mut button, false),
-            Timer::after_millis(3_000)
-        ).await;
+            Timer::after_millis(3_000),
+        )
+        .await;
 
         match outcome {
             Either::First(()) => {
